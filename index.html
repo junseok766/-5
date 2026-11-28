@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>수출하는 산업은 일자리를 얼마나 만들까? | 2023 산업연관표 분석</title>
+<link rel="stylesheet" href="style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="bar">
+    <div><h1>수출하는 산업은 일자리를 얼마나 만들까?</h1>
+    <p>2023년 산업연관표(연장표) 분석 · 대외의존도와 노동구조</p></div>
+    <button id="present" class="btn ghost light" aria-pressed="false">발표 모드</button>
+  </div>
+  <nav id="groups" aria-label="대메뉴"></nav>
+</header>
+<div id="subnav" role="tablist" aria-label="세부 메뉴"></div>
+<div id="loader" hidden>
+  <b>투입산출표</b>
+  <label>분류 <select id="lv"><option value="b">기본부문 (380)</option><option value="s">소분류 (165)</option><option value="m">중분류 (83)</option><option value="l">대분류 (33)</option></select></label>
+  <button id="loadBtn" class="btn">투입산출표 불러오기</button>
+  <span id="lstat">아직 불러오지 않았습니다. (엑셀 원본을 변환한 12개 시트 + 산업 프로파일을 불러옵니다)</span>
+</div>
+
+<main>
+<section id="home" class="pane">
+  <h2>핵심 요약</h2>
+  <div class="cards" id="kpis"></div>
+  <div class="lead" id="findings"></div>
+  <h2>이 앱을 사용하는 순서</h2>
+  <ol class="steps">
+    <li><b>분석</b>에서 수출률·수입률과 일자리 계수의 관계를 보고, 기본·소·중·대분류 투입산출표로 산업별 구조와 연쇄효과를 분석합니다. (산업 분석 탭은 <b>투입산출표 불러오기</b> 버튼을 먼저 누르세요.)</li>
+    <li><b>시뮬레이션</b>에서 같은 금액이 소비·투자·수출에 쓰일 때 고용 차이를 비교하고, 업종별 수요 증가의 파급효과를 4개 분류 수준으로 계산·비교합니다.</li>
+    <li><b>자료</b>에서 원자료 시트와 산업 분류를 검색하고, 단위·출처·이용 안내를 확인한 뒤 탐구 질문으로 보고서를 마무리합니다.</li>
+  </ol>
+  <p class="note">용어: 수출률 = 수출액/총산출, 수입률 = 수입액/총공급, 취업유발계수 = 최종수요 10억원이 전 산업에 만드는 전업환산 취업자 수(명).</p>
+</section>
+
+<section id="scatter" class="pane" hidden>
+  <h2>수출률과 일자리 유발 효과</h2>
+  <div class="controls">
+    <label>가로축 <select id="sx"><option value="ex">수출률 (수출액/총산출)</option><option value="im">수입률 (수입액/총공급)</option></select></label>
+    <label>세로축 <select id="sy"><option value="empI">취업유발계수</option><option value="hireI">고용유발계수</option><option value="emp">취업계수</option></select></label>
+  </div>
+  <div class="chart tall"><canvas id="cScatter"></canvas></div>
+  <div class="guide" id="g-scatter"></div>
+</section>
+
+<section id="trade" class="pane" hidden>
+  <h2>수출·수입 규모와 대외거래 비중</h2>
+  <div class="chart"><canvas id="cTrade"></canvas></div><div class="guide" id="g-trade"></div>
+  <h2>부문별 수출률·수입률</h2>
+  <div class="controls">
+    <label>지표 <select id="tm"><option value="ex">수출률</option><option value="im">수입률</option></select></label>
+    <label>연도 <select id="ty"></select></label>
+  </div>
+  <div class="chart"><canvas id="cRate"></canvas></div><div class="guide" id="g-rate"></div>
+  <h2>2023년 수출품·수입품 구성</h2>
+  <div class="chart"><canvas id="cComp"></canvas></div><div class="guide" id="g-comp"></div>
+</section>
+
+<section id="labor" class="pane" hidden>
+  <h2>부문별 취업계수와 고용계수 (2023)</h2>
+  <div class="chart tall"><canvas id="cCoef"></canvas></div><div class="guide" id="g-coef"></div>
+  <h2>최종수요 항목별 유발계수</h2>
+  <div class="controls"><label>지표 <select id="fm"><option value="empI">취업유발계수</option><option value="hireI">고용유발계수</option></select></label></div>
+  <div class="chart"><canvas id="cFD"></canvas></div><div class="guide" id="g-fd"></div>
+  <h2>2023 취업유발비중 vs 고용유발비중</h2>
+  <div class="chart short"><canvas id="cShare"></canvas></div><div class="guide" id="g-share"></div>
+</section>
+
+<section id="sim" class="pane" hidden>
+  <h2>같은 금액이 소비·투자·수출에 쓰이면?</h2>
+  <div class="controls"><label>최종수요 금액 <input id="amt" type="number" min="0" step="100" value="1000"> 십억원</label><span id="amtTxt"></span></div>
+  <div class="scroll"><table id="simTable"></table></div>
+  <div class="chart short"><canvas id="cSim"></canvas></div><div class="guide" id="g-sim"></div>
+</section>
+
+<section id="ind" class="pane" hidden>
+  <h2>산업 구조 분석 (분류 수준별)</h2>
+  <p>상단에서 고른 분류의 <b>총거래표</b>와 <b>생산유발계수표</b>로 산업별 지표를 계산합니다. 수출률 = 수출 ÷ 총산출, 수입률 = 수입계 ÷ 총공급계, 부가가치율 = 부가가치계 ÷ 총투입, 중간투입률 = 중간투입계 ÷ 총투입, 피용자보수 비중 = 피용자보수 ÷ 부가가치계(노동소득 몫)입니다.</p>
+  <div class="controls">
+    <label>순위 지표 <select id="im1"></select></label>
+    <label>정렬 <select id="iord"><option value="desc">높은 순</option><option value="asc">낮은 순</option></select></label>
+  </div>
+  <div class="chart tall"><canvas id="cRank"></canvas></div><div class="guide" id="g-rank"></div>
+  <h2>두 지표의 관계</h2>
+  <div class="controls"><label>가로축 <select id="ix"></select></label><label>세로축 <select id="iy"></select></label></div>
+  <div class="chart tall"><canvas id="cInd"></canvas></div><div class="guide" id="g-ind"></div>
+  <h2>산업별 지표표</h2>
+  <div class="controls"><label>산업 검색 <input id="iq" type="search" placeholder="예: 자동차"></label><span class="note">순위 지표 기준 정렬, 상위 60개 · 총산출 단위 백만원</span></div>
+  <div class="scroll"><table id="itable"></table></div>
+</section>
+
+<section id="link" class="pane" hidden>
+  <h2>산업 간 연쇄효과 (영향력·감응도계수)</h2>
+  <p>생산유발계수표의 열합(영향력계수)과 행합(감응도계수)을 전산업 평균(=1)으로 나눈 값입니다. 영향력이 크면 그 산업의 수요 증가가 다른 산업 생산을 많이 늘리고, 감응도가 크면 다른 산업 수요가 늘 때 그 산업 생산이 많이 늘어납니다.</p>
+  <div class="cards" id="lcards"></div>
+  <div class="chart tall"><canvas id="cLink"></canvas></div><div class="guide" id="g-link"></div>
+  <div class="controls"><label>유형 필터 <select id="lq"></select></label></div>
+  <div class="scroll"><table id="ltable"></table></div>
+</section>
+
+<section id="shock" class="pane" hidden>
+  <h2>국내 생산물 최종수요 증가 시뮬레이션</h2>
+  <p>수요가 늘어나는 업종은 기본부문(380개)에서 고릅니다. 계산은 상단에서 선택한 분류(기본·소·중·대)의 계수표로 하며, 결과 비교 표에서 4개 분류를 한꺼번에 비교합니다. 예시 버튼을 누르면 바로 계산됩니다.</p>
+  <div class="presets" id="presets"></div>
+  <pre id="verify" class="verify">시나리오를 추가하면 선택한 분류의 계수표로 계산합니다.</pre>
+  <div class="controls">
+    <label>업종 검색 <input id="sq" type="search" placeholder="예: 집적회로"></label>
+    <label>업종 <select id="ss"></select></label>
+    <label>증가액(백만원) <input id="sa" type="number" min="0" step="1000" value="1000000"></label>
+    <button id="sadd" class="btn">시나리오에 추가</button><button id="sclr" class="btn ghost">비우기</button>
+  </div>
+  <p class="note" id="sstat">단위: 백만원 (1,000백만원 = 10억원, 1,000,000백만원 = 1조원). 여러 업종의 증가액은 합산되며 양의 수요 증가만 지원합니다.</p>
+  <ul id="slist" class="q"><li>시나리오를 추가하세요.</li></ul>
+  <div id="sres"></div>
+</section>
+
+<section id="exp" class="pane" hidden>
+  <h2>투입산출표 원자료 탐색 (12개 시트)</h2>
+  <div class="controls">
+    <label>시트 <select id="xs"></select></label>
+    <label>행 검색 <input id="xq" type="search" placeholder="예: 반도체"></label>
+    <label>행 선택 <select id="xr"></select></label>
+    <label>열 검색 <input id="xc" type="search" placeholder="예: 자동차"></label>
+    <label class="chk"><input id="xnz" type="checkbox" checked> 0 제외</label>
+  </div>
+  <p class="note"><b id="xu"></b></p>
+  <p class="note" id="xinfo">상단의 불러오기 버튼을 누른 뒤 시트를 고르세요.</p>
+  <div class="scroll"><table id="xtable"></table></div>
+  <p class="note">합계·구성비·분석지표 행은 행 이름과 단위를 먼저 확인하세요. 금액표의 일반 데이터 단위는 백만원입니다.</p>
+</section>
+
+<section id="cls" class="pane" hidden>
+  <h2>산업 분류 검색 (기본부문 → 소·중·대분류)</h2>
+  <div class="cards" id="ccards"></div>
+  <div class="controls"><label>산업 검색 <input id="cq" type="search" placeholder="코드 또는 이름 (예: 반도체, 3102, 자동차)"></label><span class="note" id="cinfo"></span></div>
+  <div class="scroll"><table id="ctable"></table></div>
+  <p class="note">출처: 「2020 기준년 상품분류(투입산출표)」. 기본부문 380개가 소분류 165개, 중분류 83개, 대분류 33개로 통합됩니다.</p>
+</section>
+
+<section id="unit" class="pane" hidden>
+  <h2>단위 안내</h2>
+  <div class="scroll"><table>
+   <tr><th>자료</th><th>단위·정의</th></tr>
+   <tr><td>총·수입·국산 거래표, 최종수요 항목별 유발액(생산·수입·부가가치)</td><td>백만원 (2023년 당해년 가격, 생산자가격). 1조원 = 1,000,000백만원</td></tr>
+   <tr><td>투입계수(총·수입·국산)</td><td>무단위. 해당 산업 총투입(= 총산출) 1원당 투입되는 중간재(원)</td></tr>
+   <tr><td>생산·수입·부가가치 유발계수</td><td>무단위(배). 최종수요 1원이 늘 때 전 산업에서 직·간접으로 유발되는 생산·수입·부가가치(원)</td></tr>
+   <tr><td>영향력계수·감응도계수</td><td>무단위. 전산업 평균을 1로 한 상대값</td></tr>
+   <tr><td>구성비</td><td>% (원표의 구성비 행)</td></tr>
+   <tr><td>수출률·수입률·부가가치율·중간투입률·피용자보수 비중</td><td>% (정의는 산업 구조 분석 탭 참고)</td></tr>
+   <tr><td>요약 지표: 총공급·수출·수입</td><td>조원 (한국은행 보도자료)</td></tr>
+   <tr><td>취업·고용계수</td><td>명/10억원. 총산출 10억원당 전업환산 취업자(임금근로자) 수</td></tr>
+   <tr><td>취업·고용유발계수</td><td>명/10억원. 최종수요 10억원당 전업환산 취업자(임금근로자) 수</td></tr>
+   <tr><td>380부문 수요충격 입력·결과</td><td>백만원</td></tr>
+   <tr><td>소비·투자·수출 비교 탭 입력</td><td>십억원 (결과: 인원은 명, 금액은 십억원)</td></tr>
+  </table></div>
+  <p class="note">모든 금액은 당해년 가격이므로 연도 간 비교 시 물가 변동이 섞입니다. 수치는 반올림되어 합계가 맞지 않을 수 있습니다.</p>
+  <h2>자료 이용 및 개인정보</h2>
+  <ul class="q">
+    <li><b>출처</b>: 한국은행, 「2023년 산업연관표(연장표)」(2025.9.24) 및 투입산출표(생산자가격) 기본부문·통합소·중·대분류, 2020 기준년 상품분류.</li>
+    <li><b>개인정보 없음</b>: 사용한 자료는 산업 단위로 집계된 공표 통계이며 개인·기업을 식별할 수 있는 정보가 없습니다. 이 앱은 방문자 정보를 수집하지 않고, 모든 계산은 방문자의 브라우저에서 이뤄집니다.</li>
+    <li><b>공개 범위</b>: 저장소에는 보도자료 원문(PDF·HWP)과 엑셀 원본을 올리지 않고, 웹앱 표시에 필요한 수치만 JSON으로 변환해 넣었습니다.</li>
+    <li><b>이용 조건</b>: 한국은행이 공표한 통계 자료입니다. 공개 전에 한국은행(ECOS) 자료 이용 조건을 확인하고 출처를 반드시 표시하세요.</li>
+  </ul>
+</section>
+
+<section id="ask" class="pane" hidden>
+  <h2>탐구 질문</h2>
+  <ol class="q">
+    <li>수출률이 높은 부문(조립가공·기초소재)의 취업유발계수가 낮은 이유는 무엇일까요? 자본집약도와 부가가치율로 설명해 보세요.</li>
+    <li>수출은 일자리를 적게 만드는데도 왜 정책에서 중요하게 다룰까요? 부가가치와 수입유발 지표를 함께 보세요.</li>
+    <li>광산품은 수입률이 97.6%입니다. 수입의존도가 높은 산업은 외부 가격 충격에 어떻게 영향받을까요? (2023년 수입 원자재 가격 하락 사례)</li>
+    <li>취업유발계수와 고용유발계수의 차이는 무엇일까요? 농림수산품에서 두 값이 크게 벌어지는 이유를 찾아보세요.</li>
+    <li>서비스 부문 수출률은 낮지만 수출품 구성의 18.5%를 차지합니다. 앞으로 서비스 수출이 늘면 노동구조는 어떻게 바뀔까요?</li>
+  </ol>
+  <h2>해석할 때 주의할 점</h2>
+  <ul class="q">
+    <li>모든 금액은 당해년 가격 기준이라 시계열 비교 시 물가 효과가 섞입니다. 취업·고용 관련 계수도 해석에 유의하세요.</li>
+    <li>수치는 반올림되어 상위 부문과 하위 부문의 합이 맞지 않을 수 있습니다.</li>
+    <li>2023년 연장표는 2020년 실측표를 기준으로 간접 추계한 값입니다.</li>
+    <li>상관관계는 인과관계가 아닙니다. 부문 12개의 분포일 뿐 통계적 검정은 아닙니다.</li>
+    <li>380부문 시뮬레이션은 선형(투입산출) 모형이므로 가격·공급 제약 변화는 반영하지 않습니다.</li>
+  </ol>
+  <p class="note">출처: 한국은행, 「2023년 산업연관표(연장표)」, 2025.9.24. 세부 통계는 ECOS(ecos.bok.or.kr).</p>
+</section>
+</main>
+<footer class="foot">자료: 한국은행 산업연관표(2023, 생산자가격) · 발표 모드에서는 ← → 키로 화면을 넘기고 Esc로 종료합니다.</footer>
+<script src="data.js"></script>
+<script src="app.js"></script>
+<script src="io.js"></script>
+</body>
+</html>
